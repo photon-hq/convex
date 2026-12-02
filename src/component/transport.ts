@@ -40,6 +40,8 @@ const fail = (error: string): Outcome => ({
 /**
  * Settle a returned Message. A Message the client does not recognise comes
  * back wrapped as `{ platform: "UNKNOWN", raw }`, with its fields under `raw`.
+ * One that does not match the client's schema comes back as far as the
+ * schema allows, so its `id` and `status` are still read.
  */
 const settleMessage = (message: unknown): Outcome => {
   interface Fields {
@@ -72,8 +74,8 @@ const settleError = (error: unknown): Outcome => {
     error instanceof ResponseValidationError &&
     error.status === ACCEPTED_STATUS
   ) {
-    // The API accepted the request; only the response did not match the
-    // schema this client was generated from.
+    // The API accepted the request; only its body could not be read, for
+    // example as JSON.
     return { ok: true };
   }
   if (error instanceof ApiError) {
