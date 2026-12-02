@@ -263,6 +263,11 @@ release after it is deprecated, with a note in its release notes. Photon stops
 delivering to a destination whose API version is deprecated, so move to a
 destination on a newer version before then.
 
+The outbox sends its requests with `Photon-Version: 2026-07-01`, so replies,
+read receipts and typing use the same API version as the events. Photon
+answers a retired version with `410 RETIRED_API_VERSION`, which is final like
+the other errors in [Sending](#sending).
+
 ## Testing against the component
 
 Apps that install the component register it with `convex-test` explicitly —

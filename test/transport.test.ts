@@ -170,6 +170,7 @@ describe("requests", () => {
       headers: {
         authorization: `Bearer ${API_KEY}`,
         "idempotency-key": queued.idempotencyKey,
+        "photon-version": "2026-07-01",
       },
     });
     expect(photonApi.requests[0]?.body).toEqual({
@@ -195,6 +196,7 @@ describe("requests", () => {
       headers: {
         authorization: `Bearer ${API_KEY}`,
         "idempotency-key": queued.idempotencyKey,
+        "photon-version": "2026-07-01",
       },
       body: undefined,
     });
@@ -218,7 +220,10 @@ describe("requests", () => {
     expect(photonApi.requests[0]).toMatchObject({
       url: `${BASE_URL}/v1/projects/${PROJECT_ID}/spaces/${SPACE_ID}/typing`,
       method: "POST",
-      headers: { authorization: `Bearer ${API_KEY}` },
+      headers: {
+        authorization: `Bearer ${API_KEY}`,
+        "photon-version": "2026-07-01",
+      },
     });
     expect(photonApi.requests[0]?.body).toEqual({
       senderId: AGENT_ID,
@@ -278,6 +283,36 @@ describe("responses", () => {
     expect(rows[0]).not.toHaveProperty("messageId");
   });
 
+  it("treats a 202 whose body is not JSON as sent", async () => {
+    const { rows } = await sendOnce(
+      () =>
+        new Response("accepted", {
+          status: 202,
+          headers: { "content-type": "application/json" },
+        })
+    );
+    expect(rows[0]).toMatchObject({ status: "sent", attempts: 1 });
+    expect(rows[0]).not.toHaveProperty("messageId");
+  });
+
+  it("records the Message id of a 202 that does not match the schema", async () => {
+    const { rows } = await sendOnce(json(202, dispatched({ createdAt: 1 })));
+    expect(rows[0]).toMatchObject({
+      status: "sent",
+      attempts: 1,
+      messageId: "pho_msg_00000000000000000000000009",
+    });
+  });
+
+  it("fails a 202 that does not match the schema when its Message status is failed", async () => {
+    const { photonApi, rows } = await sendOnce(
+      json(202, failed({ createdAt: 1 }))
+    );
+    expect(photonApi.requests).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: "failed", attempts: 1 });
+    expect(rows[0]?.lastError).toContain("message_rejected");
+  });
+
   it("fails a 202 whose Message status is failed, without retrying", async () => {
     const { photonApi, rows } = await sendOnce(json(202, failed()));
     expect(photonApi.requests).toHaveLength(1);
@@ -286,7 +321,7 @@ describe("responses", () => {
   });
 
   it("reads a Message the client cannot recognise from raw", async () => {
-    // A Telegram reaction comes back as `reaction`, which 0.7.0's Telegram
+    // A Telegram reaction comes back as `reaction`, which 0.9.0's Telegram
     // content does not include: the client wraps it as UNKNOWN.
     const reaction = { type: "reaction", reaction: "👍" };
     const t = setup();
@@ -303,7 +338,7 @@ describe("responses", () => {
   });
 
   it("fails an unrecognised Message whose raw status is failed", async () => {
-    // A reaction is not iMessage content in 0.7.0, so this one is wrapped too.
+    // A reaction is not iMessage content in 0.9.0, so this one is wrapped too.
     const { rows } = await sendOnce(
       json(202, failed({ content: { type: "reaction", reaction: "👍" } }))
     );

@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@photon-ai/api':
-        specifier: 0.7.0
-        version: 0.7.0
+        specifier: 0.9.0
+        version: 0.9.0
       standardwebhooks:
         specifier: ^1.1.1
         version: 1.1.1
@@ -283,8 +283,8 @@ packages:
   '@oxc-project/types@0.146.0':
     resolution: {integrity: sha512-XC0QsnnhVe7sLIWmYmdPw7x5P0h4W8vUU3Nv1ySgWXtvCz8NizoAEpGXA0sOYoJQV2Rl13LgURAHQ5cI5ILCSA==}
 
-  '@photon-ai/api@0.7.0':
-    resolution: {integrity: sha512-K7OhGmdtQV4t4f9aJUelMsMFoil5n/FLHEwLC1jHUST0XRQytoD6BHkva0czz3KOQAkDIbpM0BuczAn9gRdWSw==}
+  '@photon-ai/api@0.9.0':
+    resolution: {integrity: sha512-tbukjJnvCwk1izhTU39cXdQOXtzvcpKnvD0uU626TosUu6W+HQY2o4bOvG+TK2Ub+N55LAikSHbr19yGb7iqjQ==}
     engines: {node: '>=22'}
 
   '@rolldown/binding-android-arm-eabi@1.2.5':
@@ -838,6 +838,9 @@ packages:
   standardwebhooks@1.1.1:
     resolution: {integrity: sha512-bCbX9ZEyFkWPsRz7Bl3NuQUJohmwGSev/yhr7vhaGPlc4AfIrspIRa6cPTBuI1ItmrTDJ4d/S2hCsfe4+vQGnQ==}
 
+  standardwebhooks@1.3.0:
+    resolution: {integrity: sha512-5W9skHjqAm2dlA9wWvglTP+oX47JX4lFXVk1aJV7+TG1snvTR4QXaVgPscEzvOw9GRreeavMwbqEeL+MGhZHCg==}
+
   std-env@4.2.0:
     resolution: {integrity: sha512-oCUKSupKTHX53EyjDtuZQ64pjLJ6yYCtpmEw0goYxtjG9KpbRe8KAsl2tBUGU9DyMcJ0RwJ8GqJAFzMXcXW1Rw==}
 
@@ -1155,9 +1158,9 @@ snapshots:
 
   '@oxc-project/types@0.146.0': {}
 
-  '@photon-ai/api@0.7.0':
+  '@photon-ai/api@0.9.0':
     dependencies:
-      standardwebhooks: 1.1.1
+      standardwebhooks: 1.3.0
       zod: 4.6.7
 
   '@rolldown/binding-android-arm-eabi@1.2.5':
@@ -1615,6 +1618,11 @@ snapshots:
   stackback@0.0.2: {}
 
   standardwebhooks@1.1.1:
+    dependencies:
+      '@stablelib/base64': 1.0.1
+      fast-sha256: 1.3.0
+
+  standardwebhooks@1.3.0:
     dependencies:
       '@stablelib/base64': 1.0.1
       fast-sha256: 1.3.0
