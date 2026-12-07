@@ -204,8 +204,10 @@ incoming messages. A space that has never received a message with `receivedBy`
 has no sender, and its sends fail without a request, so the component can't
 start a conversation in a new space.
 
-A send is retried after a network error or a `408`, `429` or `5xx`: up to 5
-attempts, 4 s, 16 s, 64 s and 256 s apart. An attempt whose action fails before
+A send is retried after a network error, a `408`, `429` or `5xx`, or a
+`409 IDEMPOTENCY_REQUEST_IN_PROGRESS`, which Photon answers while an earlier
+attempt with the same key is still running: up to 5 attempts, 4 s, 16 s, 64 s
+and 256 s apart. An attempt whose action fails before
 recording the result is retried the same way; the component checks on each
 attempt a minute after it starts. Any other error is final — for
 example `409 SPACE_NOT_SENDABLE` (SMS doesn't take replies) or `422

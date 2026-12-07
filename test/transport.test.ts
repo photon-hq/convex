@@ -372,6 +372,10 @@ describe("responses", () => {
     ["429", json(429, { code: "RATE_LIMITED", status: 429 })],
     ["503", json(503, { code: "SERVICE_UNAVAILABLE", status: 503 })],
     [
+      "409 IDEMPOTENCY_REQUEST_IN_PROGRESS",
+      json(409, { code: "IDEMPOTENCY_REQUEST_IN_PROGRESS", status: 409 }),
+    ],
+    [
       "a network error",
       () => {
         throw new TypeError("fetch failed");

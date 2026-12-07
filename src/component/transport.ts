@@ -29,6 +29,8 @@ interface Outcome {
 const ACCEPTED_STATUS = 202;
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429]);
 const MIN_SERVER_ERROR_STATUS = 500;
+/** A `409` while an earlier attempt with the same key is still running. */
+const IN_PROGRESS_CODE = "IDEMPOTENCY_REQUEST_IN_PROGRESS";
 
 /** Not sent, and retrying cannot help. */
 const fail = (error: string): Outcome => ({
@@ -86,7 +88,8 @@ const settleError = (error: unknown): Outcome => {
       error: summary,
       retryable:
         RETRYABLE_STATUSES.has(error.status) ||
-        error.status >= MIN_SERVER_ERROR_STATUS,
+        error.status >= MIN_SERVER_ERROR_STATUS ||
+        code === IN_PROGRESS_CODE,
     };
   }
   if (error instanceof TransportError) {
