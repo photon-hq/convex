@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@photon-ai/api':
-        specifier: 0.9.0
-        version: 0.9.0
+        specifier: 0.10.0
+        version: 0.10.0
       standardwebhooks:
         specifier: ^1.1.1
         version: 1.1.1
@@ -283,8 +283,8 @@ packages:
   '@oxc-project/types@0.146.0':
     resolution: {integrity: sha512-XC0QsnnhVe7sLIWmYmdPw7x5P0h4W8vUU3Nv1ySgWXtvCz8NizoAEpGXA0sOYoJQV2Rl13LgURAHQ5cI5ILCSA==}
 
-  '@photon-ai/api@0.9.0':
-    resolution: {integrity: sha512-tbukjJnvCwk1izhTU39cXdQOXtzvcpKnvD0uU626TosUu6W+HQY2o4bOvG+TK2Ub+N55LAikSHbr19yGb7iqjQ==}
+  '@photon-ai/api@0.10.0':
+    resolution: {integrity: sha512-wJu0Cdj752GXUtZMgGAB5Tbavdnx1aKABFzbVVr8MsXGidgq/ztwPHP4/MLs8OsEFFb0tqdJ8R0VH471hds71A==}
     engines: {node: '>=22'}
 
   '@rolldown/binding-android-arm-eabi@1.2.5':
@@ -1158,7 +1158,7 @@ snapshots:
 
   '@oxc-project/types@0.146.0': {}
 
-  '@photon-ai/api@0.9.0':
+  '@photon-ai/api@0.10.0':
     dependencies:
       standardwebhooks: 1.3.0
       zod: 4.6.7

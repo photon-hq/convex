@@ -115,7 +115,7 @@ const run = async (job: Job): Promise<Outcome> => {
       return settleMessage(
         await photon.projects.markMessageRead({
           path: { id, messageId: job.targetMessageId },
-          headers: { "idempotency-key": job.idempotencyKey },
+          headers: { idempotencyKey: job.idempotencyKey },
         })
       );
     }
@@ -134,7 +134,7 @@ const run = async (job: Job): Promise<Outcome> => {
     return settleMessage(
       await photon.projects.sendMessage({
         path: { id },
-        headers: { "idempotency-key": job.idempotencyKey },
+        headers: { idempotencyKey: job.idempotencyKey },
         body: {
           spaceId: job.spaceId,
           senderId: job.senderId,

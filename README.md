@@ -178,7 +178,7 @@ mode.
   starts a turn, including ones this release doesn't know.
 - **Retries don't send twice.** Each outbox row keeps one `idempotencyKey`
   across its retries, and `sendMessage` and `markMessageRead` send it as the
-  request's `idempotency-key` header. A retry after a lost response gets the
+  request's `Idempotency-Key` header. A retry after a lost response gets the
   original result back instead of sending the message a second time.
 
 ## Sending
