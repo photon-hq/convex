@@ -178,7 +178,7 @@ mode.
   starts a turn, including ones this release doesn't know.
 - **Retries don't send twice.** Each outbox row keeps one `idempotencyKey`
   across its retries, and `sendMessage` and `markMessageRead` send it as the
-  request's `idempotency-key` header. A retry after a lost response gets the
+  request's `Idempotency-Key` header. A retry after a lost response gets the
   original result back instead of sending the message a second time.
 
 ## Sending
@@ -205,7 +205,10 @@ has no sender, and its sends fail without a request, so the component can't
 start a conversation in a new space.
 
 A send is retried after a network error or a `408`, `429` or `5xx`: up to 5
-attempts, 4 s, 16 s, 64 s and 256 s apart. An attempt whose action fails before
+attempts, 4 s, 16 s, 64 s and 256 s apart. A `409
+IDEMPOTENCY_REQUEST_IN_PROGRESS`, which Photon answers while an earlier
+attempt with the same key is still running, is retried the same way.
+An attempt whose action fails before
 recording the result is retried the same way; the component checks on each
 attempt a minute after it starts. Any other error is final — for
 example `409 SPACE_NOT_SENDABLE` (SMS doesn't take replies) or `422

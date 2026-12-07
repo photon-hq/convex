@@ -15,7 +15,7 @@ import { credentials, sendFields } from "./schema.js";
  * The outbound half: a durable outbox, one row per action.
  *
  * A row's id is its idempotency key. `sendMessage` and `markMessageRead` send
- * it as the request's `idempotency-key` header, and every retry of the row
+ * it as the request's `Idempotency-Key` header, and every retry of the row
  * reuses it. So when a request succeeded but its response was lost, the retry
  * gets the original result back instead of sending the message a second time.
  */

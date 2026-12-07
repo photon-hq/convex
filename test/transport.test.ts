@@ -321,7 +321,7 @@ describe("responses", () => {
   });
 
   it("reads a Message the client cannot recognise from raw", async () => {
-    // A Telegram reaction comes back as `reaction`, which 0.9.0's Telegram
+    // A Telegram reaction comes back as `reaction`, which 0.10.0's Telegram
     // content does not include: the client wraps it as UNKNOWN.
     const reaction = { type: "reaction", reaction: "👍" };
     const t = setup();
@@ -338,7 +338,7 @@ describe("responses", () => {
   });
 
   it("fails an unrecognised Message whose raw status is failed", async () => {
-    // A reaction is not iMessage content in 0.9.0, so this one is wrapped too.
+    // A reaction is not iMessage content in 0.10.0, so this one is wrapped too.
     const { rows } = await sendOnce(
       json(202, failed({ content: { type: "reaction", reaction: "👍" } }))
     );
@@ -371,6 +371,10 @@ describe("responses", () => {
   it.each([
     ["429", json(429, { code: "RATE_LIMITED", status: 429 })],
     ["503", json(503, { code: "SERVICE_UNAVAILABLE", status: 503 })],
+    [
+      "409 IDEMPOTENCY_REQUEST_IN_PROGRESS",
+      json(409, { code: "IDEMPOTENCY_REQUEST_IN_PROGRESS", status: 409 }),
+    ],
     [
       "a network error",
       () => {
