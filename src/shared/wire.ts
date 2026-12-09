@@ -51,6 +51,7 @@ const OK_STATUS = 200;
 const SIGNAL_CONTENT_TYPES: ReadonlySet<string> = new Set([
   "message.read",
   "space.typing.update",
+  "typing",
 ]);
 
 type JsonObject = Record<string, unknown>;

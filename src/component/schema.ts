@@ -43,8 +43,6 @@ export const sendFields = {
   parentMessageId: v.optional(v.string()),
   email: v.optional(v.any()),
   telegram: v.optional(v.any()),
-  // `markMessageRead` only: the message to mark read.
-  targetMessageId: v.optional(v.string()),
 };
 
 export const credentials = v.object({
@@ -123,6 +121,9 @@ export default defineSchema({
   /** Outbound actions, one row each. A row's id is its idempotency key. */
   outbox: defineTable({
     ...sendFields,
+    // Set on `markMessageRead` rows from releases that marked one message
+    // read. Nothing reads it now; kept so those rows still match the schema.
+    targetMessageId: v.optional(v.string()),
     turnId: v.optional(v.id("turns")),
     status: outboxStatus,
     attempts: v.number(),

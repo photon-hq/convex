@@ -33,12 +33,13 @@ export type TurnHandler = FunctionHandle<
 
 /**
  * Content an outbox row can send that does not reply to its turn: a reaction
- * acknowledges a message, and `message.delete` takes a message or a reaction
- * back.
+ * acknowledges a message, `message.delete` takes a message or a reaction back,
+ * and `typing` shows the agent typing.
  */
 const NOT_REPLIES: ReadonlySet<unknown> = new Set([
   "reaction",
   "message.delete",
+  "typing",
 ]);
 
 /** Whether an outbox row is a reply to its turn. */

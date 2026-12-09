@@ -149,8 +149,8 @@ replied.
 
 A turn's replies go out one at a time, in the order they were queued, each
 after the first at least `pacingMs` after the one before it. Read receipts,
-reactions and deletions (`message.delete`) are never held back or delayed, and
-don't count as replies.
+typing, reactions and deletions (`message.delete`) are never held back or
+delayed, and don't count as replies.
 
 In collapse mode, a message also stays recoverable until its answer has gone
 out. It is not spent when it is drained, and not when the handler returns: a
@@ -172,14 +172,14 @@ mode.
 ### Guarantees in both modes
 
 - **At-least-once deliveries are deduped** on the message id.
-- **Read receipts and typing indicators never start a turn** (`message.read`
-  and `space.typing.update` content). Otherwise a bot replies to the read
-  receipt for its own last message and echoes forever. Every other content type
-  starts a turn, including ones this release doesn't know.
+- **Read receipts and typing indicators never start a turn** (`message.read`,
+  `space.typing.update` and `typing` content). Otherwise a bot replies to the
+  read receipt for its own last message and echoes forever. Every other content
+  type starts a turn, including ones this release doesn't know.
 - **Retries don't send twice.** Each outbox row keeps one `idempotencyKey`
-  across its retries, and `sendMessage` and `markMessageRead` send it as the
-  request's `Idempotency-Key` header. A retry after a lost response gets the
-  original result back instead of sending the message a second time.
+  across its retries, and its request sends it as the `Idempotency-Key` header.
+  A retry after a lost response gets the original result back instead of
+  sending the message a second time.
 
 ## Sending
 
@@ -191,8 +191,8 @@ to the deployment's dashboard can read the API key**.
 | Method | API call |
 |---|---|
 | `photon.sendMessage(ctx, { spaceId, content, turnId?, parentMessageId?, email?, telegram?, pacingMs? })` | `sendMessage` — `content` is the API's send content, e.g. `{ type: "text", format: "plain", text }` or `format: "markdown"`. `parentMessageId` makes it a reply; `email` and `telegram` are the platform options. |
-| `photon.markMessageRead(ctx, { spaceId, turnId })` | `markMessageRead` on the turn's newest message |
-| `photon.setSpaceTyping(ctx, { spaceId, turnId? })` | `setSpaceTyping` (typing on) |
+| `photon.markMessageRead(ctx, { spaceId, turnId })` | `markSpaceRead` — Photon keeps read state per space, so this marks every message received in the space so far read, the turn's included |
+| `photon.setSpaceTyping(ctx, { spaceId, turnId? })` | `sendMessage` with `{ type: "typing", active: true }` |
 
 A reaction is `{ type: "reaction", reaction: "👍" }`, with `parentMessageId`
 set to the message it reacts to. To take a reaction back, send
