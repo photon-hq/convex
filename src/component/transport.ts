@@ -31,6 +31,8 @@ const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429]);
 const MIN_SERVER_ERROR_STATUS = 500;
 /** A `409` while an earlier attempt with the same key is still running. */
 const IN_PROGRESS_CODE = "IDEMPOTENCY_REQUEST_IN_PROGRESS";
+/** What `setSpaceTyping` sends: the agent starts typing. */
+const TYPING = { type: "typing", active: true } as const;
 
 /** Not sent, and retrying cannot help. */
 const fail = (error: string): Outcome => ({
@@ -112,27 +114,19 @@ const run = async (job: Job): Promise<Outcome> => {
   const id = job.config.projectId;
   try {
     if (job.kind === "markMessageRead") {
-      if (!job.targetMessageId) {
-        return fail("no message to mark read: pass a turnId");
-      }
-      return settleMessage(
-        await photon.projects.markMessageRead({
-          path: { id, messageId: job.targetMessageId },
-          headers: { idempotencyKey: job.idempotencyKey },
-        })
-      );
+      // Photon keeps read state per space, so this marks everything received
+      // in it so far read. It answers with no body: 202, or 204 when nothing
+      // was unread. Without a sender, Photon picks the agent from the space.
+      await photon.projects.markSpaceRead({
+        path: { id, spaceId: job.spaceId },
+        ...(job.senderId ? { query: { actorId: job.senderId } } : {}),
+        headers: { idempotencyKey: job.idempotencyKey },
+      });
+      return { ok: true };
     }
     // Sending and typing both act as the agent's own user in the space.
     if (!job.senderId) {
       return fail("no senderId for this space: no event with receivedBy yet");
-    }
-    if (job.kind === "setSpaceTyping") {
-      return settleMessage(
-        await photon.projects.setSpaceTyping({
-          path: { id, spaceId: job.spaceId },
-          body: { senderId: job.senderId, typing: true },
-        })
-      );
     }
     return settleMessage(
       await photon.projects.sendMessage({
@@ -141,7 +135,7 @@ const run = async (job: Job): Promise<Outcome> => {
         body: {
           spaceId: job.spaceId,
           senderId: job.senderId,
-          content: job.content,
+          content: job.kind === "setSpaceTyping" ? TYPING : job.content,
           parentMessageId: job.parentMessageId,
           email: job.email,
           telegram: job.telegram,

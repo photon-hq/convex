@@ -101,7 +101,8 @@ export interface PhotonComponentOptions {
   onTurn?: FunctionReference<"action" | "mutation", "internal" | "public">;
   /**
    * Gap between a turn's replies, which go out one at a time in the order they
-   * were queued. Read receipts, reactions and deletions are never delayed.
+   * were queued. Read receipts, typing, reactions and deletions are never
+   * delayed.
    */
   pacingMs?: number;
   /** Photon project id (`pho_prj_…`). Falls back to `process.env.PHOTON_PROJECT_ID`. */
@@ -259,7 +260,11 @@ export class PhotonComponent {
     });
   }
 
-  /** Mark the newest message of a turn read. */
+  /**
+   * Mark the space read, the turn's messages included. Photon keeps read state
+   * per space (`markSpaceRead`), so this also covers anything received after
+   * them.
+   */
   async markMessageRead(
     ctx: MutationCtx | ActionCtx,
     args: { spaceId: string; turnId: string }
@@ -272,7 +277,10 @@ export class PhotonComponent {
     });
   }
 
-  /** Show the agent typing in a space. Rejected if the turn was superseded. */
+  /**
+   * Show the agent typing in a space: a `sendMessage` with
+   * `{ type: "typing", active: true }`. Rejected if the turn was superseded.
+   */
   async setSpaceTyping(
     ctx: MutationCtx | ActionCtx,
     args: { spaceId: string; turnId?: string }

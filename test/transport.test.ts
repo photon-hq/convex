@@ -181,73 +181,82 @@ describe("requests", () => {
     });
   });
 
-  it("marks the turn's newest message read", async () => {
-    const t = setup();
-    const photonApi = stubApi(json(202, dispatched()));
-    const turnId = await startTurn(t);
+  it.each([
+    ["202", 202],
+    ["204 (nothing was unread)", 204],
+  ])(
+    "marks the space read and records an empty %s as sent",
+    async (_, status) => {
+      const t = setup();
+      const photonApi = stubApi(() => new Response(null, { status }));
+      const turnId = await startTurn(t);
 
-    const queued = await queue(t, { turnId, kind: "markMessageRead" });
+      const queued = await queue(t, { turnId, kind: "markMessageRead" });
+      await settle(t);
+
+      expect(photonApi.requests).toHaveLength(1);
+      expect(photonApi.requests[0]).toMatchObject({
+        url: `${BASE_URL}/v1/projects/${PROJECT_ID}/spaces/${SPACE_ID}/read?actorId=${AGENT_ID}`,
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${API_KEY}`,
+          "idempotency-key": queued.idempotencyKey,
+          "photon-version": "2026-07-01",
+        },
+        body: undefined,
+      });
+      const [row] = await outbox(t);
+      expect(row).toMatchObject({ status: "sent", attempts: 1 });
+      expect(row).not.toHaveProperty("messageId");
+    }
+  );
+
+  it("marks the space read without actorId while the space has no sender", async () => {
+    const t = setup();
+    const photonApi = stubApi(() => new Response(null, { status: 202 }));
+
+    // Nothing received yet, so neither a turn nor the agent's user is known.
+    await queue(t, { kind: "markMessageRead" });
+    await settle(t);
+
+    expect(photonApi.requests).toHaveLength(1);
+    expect(photonApi.requests[0]?.url).toBe(
+      `${BASE_URL}/v1/projects/${PROJECT_ID}/spaces/${SPACE_ID}/read`
+    );
+    expect((await outbox(t))[0]).toMatchObject({ status: "sent", attempts: 1 });
+  });
+
+  it("sets typing in the space with sendMessage", async () => {
+    const typing = { type: "typing", active: true };
+    const t = setup();
+    const photonApi = stubApi(json(202, dispatched({ content: typing })));
+    const turnId = await startTurn(t);
+    const { photon, ctx } = client(t, credentials);
+
+    const queued = await photon.setSpaceTyping(ctx, {
+      spaceId: SPACE_ID,
+      turnId,
+    });
     await settle(t);
 
     expect(photonApi.requests).toHaveLength(1);
     expect(photonApi.requests[0]).toMatchObject({
-      url: `${BASE_URL}/v1/projects/${PROJECT_ID}/messages/${MESSAGE_ID}/read`,
+      url: `${BASE_URL}/v1/projects/${PROJECT_ID}/messages`,
       method: "POST",
       headers: {
         authorization: `Bearer ${API_KEY}`,
         "idempotency-key": queued.idempotencyKey,
         "photon-version": "2026-07-01",
       },
-      body: undefined,
-    });
-  });
-
-  it("sets typing in the space", async () => {
-    const t = setup();
-    const photonApi = stubApi(
-      json(
-        202,
-        dispatched({ content: { type: "space.typing.update", typing: true } })
-      )
-    );
-    const turnId = await startTurn(t);
-    const { photon, ctx } = client(t, credentials);
-
-    await photon.setSpaceTyping(ctx, { spaceId: SPACE_ID, turnId });
-    await settle(t);
-
-    expect(photonApi.requests).toHaveLength(1);
-    expect(photonApi.requests[0]).toMatchObject({
-      url: `${BASE_URL}/v1/projects/${PROJECT_ID}/spaces/${SPACE_ID}/typing`,
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${API_KEY}`,
-        "photon-version": "2026-07-01",
-      },
     });
     expect(photonApi.requests[0]?.body).toEqual({
+      spaceId: SPACE_ID,
       senderId: AGENT_ID,
-      typing: true,
+      content: typing,
     });
-    expect(photonApi.requests[0]?.headers).not.toHaveProperty(
-      "idempotency-key"
-    );
-    expect((await outbox(t))[0]?.status).toBe("sent");
-  });
-
-  it("fails a read receipt with no message to mark, without a request", async () => {
-    const t = setup();
-    const photonApi = stubApi(json(202, dispatched()));
-    await startTurn(t);
-
-    // No turn, so there is no newest message to fall back to.
-    await queue(t, { kind: "markMessageRead" });
-    await settle(t);
-
-    expect(photonApi.requests).toHaveLength(0);
     expect((await outbox(t))[0]).toMatchObject({
-      status: "failed",
-      attempts: 1,
+      status: "sent",
+      messageId: "pho_msg_00000000000000000000000009",
     });
   });
 });
@@ -310,18 +319,18 @@ describe("responses", () => {
     );
     expect(photonApi.requests).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "failed", attempts: 1 });
-    expect(rows[0]?.lastError).toContain("message_rejected");
+    expect(rows[0]?.lastError).toContain("MESSAGE_REJECTED");
   });
 
   it("fails a 202 whose Message status is failed, without retrying", async () => {
     const { photonApi, rows } = await sendOnce(json(202, failed()));
     expect(photonApi.requests).toHaveLength(1);
     expect(rows[0]).toMatchObject({ status: "failed", attempts: 1 });
-    expect(rows[0]?.lastError).toContain("message_rejected");
+    expect(rows[0]?.lastError).toContain("MESSAGE_REJECTED");
   });
 
   it("reads a Message the client cannot recognise from raw", async () => {
-    // A Telegram reaction comes back as `reaction`, which 0.10.0's Telegram
+    // A Telegram reaction comes back as `reaction`, which 0.12.0's Telegram
     // content does not include: the client wraps it as UNKNOWN.
     const reaction = { type: "reaction", reaction: "👍" };
     const t = setup();
@@ -338,9 +347,10 @@ describe("responses", () => {
   });
 
   it("fails an unrecognised Message whose raw status is failed", async () => {
-    // A reaction is not iMessage content in 0.10.0, so this one is wrapped too.
+    // 0.12.0 reads an iMessage reaction, but `message.delete` is not iMessage
+    // content in it, so this one is wrapped too.
     const { rows } = await sendOnce(
-      json(202, failed({ content: { type: "reaction", reaction: "👍" } }))
+      json(202, failed({ content: { type: "message.delete" } }))
     );
     expect(rows[0]).toMatchObject({ status: "failed", attempts: 1 });
   });
@@ -568,6 +578,12 @@ describe.each([
       content: { type: "message.delete" },
       parentMessageId: "pho_msg_00000000000000000000000003",
     },
+  ],
+  [
+    // 0.12.0 shows typing with `typing` content, which apps can also send
+    // themselves.
+    "sending typing",
+    { content: { type: "typing", active: true } },
   ],
 ])("%s", (_, react) => {
   it("does not answer the turn, so a superseded turn carries its messages", async () => {

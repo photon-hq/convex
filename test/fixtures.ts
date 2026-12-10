@@ -59,6 +59,7 @@ export const receivedMessage = (
   return {
     content: { format: "plain", text: "Hello", type: "text" },
     createdAt: TIMESTAMP,
+    deletedAt: null,
     id: "pho_msg_00000000000000000000000001",
     metadata: {},
     platform,
@@ -124,6 +125,7 @@ export const dispatched = (
 ): Record<string, unknown> => ({
   content: { format: "plain", text: "echo: Hello", type: "text" },
   createdAt: TIMESTAMP,
+  deletedAt: null,
   id: "pho_msg_00000000000000000000000009",
   metadata: {},
   platform: "imessage",
@@ -149,7 +151,13 @@ export const failed = (
   overrides: Record<string, unknown> = {}
 ): Record<string, unknown> =>
   dispatched({
-    failure: { code: "message_rejected", message: "The message was rejected." },
+    failure: {
+      code: "MESSAGE_REJECTED",
+      detail: "The message was rejected.",
+      status: 422,
+      title: "Message Rejected",
+      type: "https://photon.codes/docs/problems/message-rejected",
+    },
     status: "failed",
     timestamps: { failedAt: TIMESTAMP },
     ...overrides,

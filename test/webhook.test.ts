@@ -194,6 +194,7 @@ describe("parseWebhook: event", () => {
   it.each([
     { type: "message.read" },
     { type: "space.typing.update", typing: true },
+    { type: "typing", active: true },
   ])("does not start a turn for $type", (content) => {
     const outcome = signed(event(receivedMessage({ content })));
     expect(outcome.ok).toBe(true);
@@ -296,6 +297,7 @@ describe("the webhook route", () => {
   it.each([
     { type: "message.read" },
     { type: "space.typing.update", typing: true },
+    { type: "typing", active: true },
   ])("stores $type already handled", async (content) => {
     const t = setup();
     await deliver(t, event(receivedMessage({ content })));

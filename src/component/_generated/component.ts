@@ -82,7 +82,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           parentMessageId?: string;
           projectId?: string;
           spaceId: string;
-          targetMessageId?: string;
           telegram?: any;
           turnId?: string;
         },

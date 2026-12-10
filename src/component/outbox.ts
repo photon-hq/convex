@@ -14,9 +14,8 @@ import { credentials, sendFields } from "./schema.js";
 /**
  * The outbound half: a durable outbox, one row per action.
  *
- * A row's id is its idempotency key. `sendMessage` and `markMessageRead` send
- * it as the request's `Idempotency-Key` header, and every retry of the row
- * reuses it. So when a request succeeded but its response was lost, the retry
+ * A row's id is its idempotency key. Its request sends it as the
+ * `Idempotency-Key` header, and every retry of the row reuses it. So when a request succeeded but its response was lost, the retry
  * gets the original result back instead of sending the message a second time.
  */
 
@@ -160,18 +159,6 @@ export const enqueue = mutation({
             .collect()
         : [];
 
-    // The read endpoint marks one message read, so fall back to the newest
-    // inbound message of this turn when the caller did not name one.
-    let targetMessageId = args.targetMessageId;
-    if (!targetMessageId && args.kind === "markMessageRead" && args.turnId) {
-      const newest = await ctx.db
-        .query("inbound")
-        .withIndex("by_turnId", (q) => q.eq("turnId", args.turnId))
-        .order("desc")
-        .first();
-      targetMessageId = newest?.messageId;
-    }
-
     const rowId = await ctx.db.insert("outbox", {
       spaceId: args.spaceId,
       turnId: args.turnId,
@@ -180,7 +167,6 @@ export const enqueue = mutation({
       parentMessageId: args.parentMessageId,
       email: args.email,
       telegram: args.telegram,
-      targetMessageId,
       status: "pending" as const,
       attempts: 0,
       queuedAt: Date.now(),
@@ -255,7 +241,6 @@ export const loadJob = internalQuery({
       parentMessageId: row.parentMessageId,
       email: row.email,
       telegram: row.telegram,
-      targetMessageId: row.targetMessageId,
       senderId: space?.senderId,
       config: config
         ? {
