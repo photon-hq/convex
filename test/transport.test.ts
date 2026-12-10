@@ -771,3 +771,212 @@ describe("a turn's replies", () => {
     expect((sentAt[2] ?? 0) - (sentAt[1] ?? 0)).toBeGreaterThanOrEqual(800);
   });
 });
+
+describe("senderId freezing across retries", () => {
+  const OTHER_AGENT_ID = "pho_usr_00000000000000000000000002";
+
+  const runDue = async (t: ReturnType<typeof setup>): Promise<void> => {
+    vi.advanceTimersByTime(0);
+    await t.finishInProgressScheduledFunctions();
+  };
+
+  const switchSpaceSender = (
+    t: ReturnType<typeof setup>,
+    messageId = "pho_msg_00000000000000000000000002"
+  ) =>
+    receive(t, {
+      messageId,
+      message: receivedMessage({ id: messageId }),
+      senderId: OTHER_AGENT_ID,
+    });
+
+  it.each([
+    ["sendMessage", { kind: "sendMessage" as const, content: text }],
+    ["setSpaceTyping", { kind: "setSpaceTyping" as const }],
+  ])(
+    "reuses the first attempt's senderId when %s retries after spaces.senderId changes",
+    async (_, send) => {
+      const t = setup();
+      const photonApi = stubApi(
+        json(409, { code: "IDEMPOTENCY_REQUEST_IN_PROGRESS", status: 409 }),
+        json(202, dispatched())
+      );
+      const turnId = await startTurn(t);
+      await queue(t, { turnId, ...send });
+
+      await runDue(t); // claim #1 freezes AGENT_ID
+      await runDue(t); // execute #1 -> 409 retryable -> schedules retry claim
+      await switchSpaceSender(t);
+      await settle(t); // retry claim #2 + execute #2
+
+      expect(photonApi.requests).toHaveLength(2);
+      const [first, second] = photonApi.requests;
+      expect(second?.headers["idempotency-key"]).toBe(
+        first?.headers["idempotency-key"]
+      );
+      expect((first?.body as { senderId?: string } | undefined)?.senderId).toBe(
+        AGENT_ID
+      );
+      expect(
+        (second?.body as { senderId?: string } | undefined)?.senderId
+      ).toBe(AGENT_ID);
+      const [row] = await outbox(t);
+      expect(row).toMatchObject({ status: "sent", attempts: 2 });
+      expect(row).not.toHaveProperty("senderId");
+    }
+  );
+
+  it("keeps markMessageRead's actorId frozen across retries after spaces.senderId changes", async () => {
+    const t = setup();
+    const photonApi = stubApi(
+      json(503, { code: "SERVICE_UNAVAILABLE", status: 503 }),
+      () => new Response(null, { status: 202 })
+    );
+    const turnId = await startTurn(t);
+    await queue(t, { turnId, kind: "markMessageRead" });
+
+    await runDue(t); // claim #1 freezes AGENT_ID
+    await runDue(t); // execute #1 -> 503
+    await switchSpaceSender(t);
+    await settle(t);
+
+    expect(photonApi.requests).toHaveLength(2);
+    expect(photonApi.requests[0]?.url).toBe(
+      `${BASE_URL}/v1/projects/${PROJECT_ID}/spaces/${SPACE_ID}/read?actorId=${AGENT_ID}`
+    );
+    expect(photonApi.requests[1]?.url).toBe(photonApi.requests[0]?.url);
+    expect((await outbox(t))[0]).toMatchObject({ status: "sent", attempts: 2 });
+  });
+
+  it("keeps markMessageRead without actorId across retries if a sender arrives later", async () => {
+    const t = setup();
+    const photonApi = stubApi(
+      json(503, { code: "SERVICE_UNAVAILABLE", status: 503 }),
+      () => new Response(null, { status: 202 })
+    );
+    await queue(t, { kind: "markMessageRead" });
+
+    await runDue(t); // claim #1 sees no senderId
+    await runDue(t); // execute #1 -> 503
+    await switchSpaceSender(t);
+    await settle(t);
+
+    expect(photonApi.requests).toHaveLength(2);
+    expect(photonApi.requests[0]?.url).toBe(
+      `${BASE_URL}/v1/projects/${PROJECT_ID}/spaces/${SPACE_ID}/read`
+    );
+    expect(photonApi.requests[1]?.url).toBe(photonApi.requests[0]?.url);
+    expect((await outbox(t))[0]).toMatchObject({ status: "sent", attempts: 2 });
+  });
+
+  it("reuses the frozen senderId on recover after spaces.senderId changes", async () => {
+    const t = setup();
+    const photonApi = stubApi(json(202, dispatched()));
+    await queue(t, { turnId: await startTurn(t), content: text });
+    const extra = await t.run(
+      async (ctx) => await ctx.db.insert("config", credentials)
+    );
+
+    await runDue(t); // claim #1 freezes AGENT_ID
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    await runDue(t); // execute #1 fails in loadJob before settling
+    logged.mockRestore();
+
+    await switchSpaceSender(t);
+    await t.run(async (ctx) => await ctx.db.delete("config", extra));
+    await settle(t);
+
+    expect(photonApi.requests).toHaveLength(1);
+    expect(
+      (photonApi.requests[0]?.body as { senderId?: string } | undefined)
+        ?.senderId
+    ).toBe(AGENT_ID);
+    expect((await outbox(t))[0]).toMatchObject({ status: "sent", attempts: 2 });
+  });
+
+  it("lets a waiting second reply pick up the updated senderId when claimed", async () => {
+    const t = setup();
+    const photonApi = stubApi(
+      json(503, { code: "SERVICE_UNAVAILABLE", status: 503 }),
+      json(202, dispatched()),
+      json(202, dispatched())
+    );
+    const turnId = await startTurn(t);
+    await queue(t, {
+      turnId,
+      content: { type: "text", format: "plain", text: "one" },
+    });
+    await queue(t, {
+      turnId,
+      content: { type: "text", format: "plain", text: "two" },
+      pacingMs: 800,
+    });
+
+    await runDue(t); // claim #1 on "one" freezes AGENT_ID
+    await runDue(t); // execute #1 on "one" -> 503
+    await switchSpaceSender(t);
+    await settle(t);
+
+    expect(
+      photonApi.requests.map((request) => ({
+        text: (request.body as { content: { text: string } }).content.text,
+        senderId: (request.body as { senderId?: string }).senderId,
+      }))
+    ).toEqual([
+      { text: "one", senderId: AGENT_ID },
+      { text: "one", senderId: AGENT_ID },
+      { text: "two", senderId: OTHER_AGENT_ID },
+    ]);
+  });
+
+  it("fails sendMessage on claim without a request when the space has no senderId and advances the next reply", async () => {
+    const t = setup();
+    const photonApi = stubApi(json(202, dispatched()));
+    const turnId = await startTurn(t, { senderId: undefined });
+    await queue(t, {
+      turnId,
+      content: { type: "text", format: "plain", text: "one" },
+    });
+    await queue(t, {
+      turnId,
+      content: { type: "text", format: "plain", text: "two" },
+    });
+    await settle(t);
+
+    expect(photonApi.requests).toHaveLength(0);
+    expect(await outbox(t)).toMatchObject([
+      {
+        status: "failed",
+        attempts: 1,
+        lastError: "no senderId for this space: no event with receivedBy yet",
+      },
+      {
+        status: "failed",
+        attempts: 1,
+        lastError: "no senderId for this space: no event with receivedBy yet",
+      },
+    ]);
+  });
+
+  it("falls back to spaces.senderId in loadJob for an in-flight row claimed before this release", async () => {
+    const t = setup();
+    await startTurn(t);
+    await queue(t, { content: text });
+    const rowId = await t.run(async (ctx) => {
+      const row = await ctx.db.query("outbox").first();
+      if (!row) {
+        throw new Error("expected outbox row");
+      }
+      await ctx.db.patch("outbox", row._id, {
+        status: "sending",
+        attempts: 1,
+      });
+      return row._id;
+    });
+
+    const job = await t.query(internal.outbox.loadJob, { rowId });
+    expect(job?.senderId).toBe(AGENT_ID);
+  });
+});
