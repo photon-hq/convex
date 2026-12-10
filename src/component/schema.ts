@@ -51,6 +51,9 @@ export const credentials = v.object({
   baseUrl: v.optional(v.string()),
 });
 
+export const MISSING_SENDER_ERROR =
+  "no senderId for this space: no event with receivedBy yet";
+
 export default defineSchema({
   /**
    * Every verified inbound message, and the queue flushes drain. A message
@@ -124,6 +127,9 @@ export default defineSchema({
     // Set on `markMessageRead` rows from releases that marked one message
     // read. Nothing reads it now; kept so those rows still match the schema.
     targetMessageId: v.optional(v.string()),
+    // Frozen from `spaces.senderId` on the first `claim` so retries reuse the
+    // same sender under the row's idempotency key.
+    senderId: v.optional(v.string()),
     turnId: v.optional(v.id("turns")),
     status: outboxStatus,
     attempts: v.number(),

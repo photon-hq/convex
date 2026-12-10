@@ -8,6 +8,7 @@ import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api.js";
 import { internalAction } from "./_generated/server.js";
+import { MISSING_SENDER_ERROR } from "./schema.js";
 
 /**
  * Carries out one outbox row against the Photon API.
@@ -126,7 +127,7 @@ const run = async (job: Job): Promise<Outcome> => {
     }
     // Sending and typing both act as the agent's own user in the space.
     if (!job.senderId) {
-      return fail("no senderId for this space: no event with receivedBy yet");
+      return fail(MISSING_SENDER_ERROR);
     }
     return settleMessage(
       await photon.projects.sendMessage({

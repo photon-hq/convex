@@ -6,10 +6,11 @@ import {
   internalQuery,
   type MutationCtx,
   mutation,
+  type QueryCtx,
   query,
 } from "./_generated/server.js";
 import { isReply } from "./pipeline.js";
-import { credentials, sendFields } from "./schema.js";
+import { credentials, MISSING_SENDER_ERROR, sendFields } from "./schema.js";
 
 /**
  * The outbound half: a durable outbox, one row per action.
@@ -177,6 +178,20 @@ export const enqueue = mutation({
   },
 });
 
+const requiresSender = (kind: Doc<"outbox">["kind"]): boolean =>
+  kind !== "markMessageRead";
+
+const loadSpaceSenderId = async (
+  ctx: Pick<QueryCtx, "db">,
+  spaceId: string
+): Promise<string | undefined> => {
+  const space = await ctx.db
+    .query("spaces")
+    .withIndex("by_spaceId", (q) => q.eq("spaceId", spaceId))
+    .unique();
+  return space?.senderId;
+};
+
 /**
  * Take one pending row and hand it to `transport.execute`, with `recover` to
  * follow up in case the action stops before settling it.
@@ -195,9 +210,34 @@ export const claim = internalMutation({
     }
 
     const attempt = row.attempts + 1;
+    let senderId = row.senderId;
+    // Freeze the space's sender once so retries carry the same sender under
+    // this row's idempotency key. `markMessageRead` works without a sender,
+    // so only look one up on its first attempt — otherwise a space learning a
+    // sender mid-retry would add `actorId` on attempt 2.
+    if (
+      senderId === undefined &&
+      (requiresSender(row.kind) || row.attempts === 0)
+    ) {
+      senderId = await loadSpaceSenderId(ctx, row.spaceId);
+    }
+
+    if (requiresSender(row.kind) && !senderId) {
+      await ctx.db.patch("outbox", row._id, {
+        status: "failed" as const,
+        attempts: attempt,
+        lastError: MISSING_SENDER_ERROR,
+      });
+      await sendNextReply(ctx, row);
+      return null;
+    }
+
     await ctx.db.patch("outbox", row._id, {
       status: "sending" as const,
       attempts: attempt,
+      ...(row.senderId === undefined && senderId !== undefined
+        ? { senderId }
+        : {}),
     });
     const jobId = await ctx.scheduler.runAfter(0, internal.transport.execute, {
       rowId: row._id,
@@ -228,10 +268,12 @@ export const loadJob = internalQuery({
     if (!row) {
       return null;
     }
-    const space = await ctx.db
-      .query("spaces")
-      .withIndex("by_spaceId", (q) => q.eq("spaceId", row.spaceId))
-      .unique();
+    // Frozen on `claim`; only an in-flight row claimed just before this
+    // release deployed lacks `row.senderId` and falls back to `spaces`.
+    const senderId =
+      row.senderId === undefined && requiresSender(row.kind)
+        ? await loadSpaceSenderId(ctx, row.spaceId)
+        : row.senderId;
     const config = await ctx.db.query("config").unique();
     return {
       spaceId: row.spaceId,
@@ -241,7 +283,7 @@ export const loadJob = internalQuery({
       parentMessageId: row.parentMessageId,
       email: row.email,
       telegram: row.telegram,
-      senderId: space?.senderId,
+      senderId,
       config: config
         ? {
             projectId: config.projectId,

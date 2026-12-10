@@ -176,10 +176,11 @@ mode.
   `space.typing.update` and `typing` content). Otherwise a bot replies to the
   read receipt for its own last message and echoes forever. Every other content
   type starts a turn, including ones this release doesn't know.
-- **Retries don't send twice.** Each outbox row keeps one `idempotencyKey`
-  across its retries, and its request sends it as the `Idempotency-Key` header.
-  A retry after a lost response gets the original result back instead of
-  sending the message a second time.
+- **Retries don't send twice.** Each outbox row keeps one `idempotencyKey` and
+  freezes its `senderId` on its first attempt, sending the key as the
+  `Idempotency-Key` header. A retry after a lost response sends the same
+  request and gets the original result back instead of sending the message a
+  second time.
 
 ## Sending
 
