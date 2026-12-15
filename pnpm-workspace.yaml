@@ -1,4 +1,4 @@
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - '@photon-ai/api@0.12.0'
+  - '@photon-ai/api@0.13.0'

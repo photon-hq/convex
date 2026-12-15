@@ -330,7 +330,7 @@ describe("responses", () => {
   });
 
   it("reads a Message the client cannot recognise from raw", async () => {
-    // A Telegram reaction comes back as `reaction`, which 0.12.0's Telegram
+    // A Telegram reaction comes back as `reaction`, which 0.13.0's Telegram
     // content does not include: the client wraps it as UNKNOWN.
     const reaction = { type: "reaction", reaction: "👍" };
     const t = setup();
@@ -347,7 +347,7 @@ describe("responses", () => {
   });
 
   it("fails an unrecognised Message whose raw status is failed", async () => {
-    // 0.12.0 reads an iMessage reaction, but `message.delete` is not iMessage
+    // 0.13.0 reads an iMessage reaction, but `message.delete` is not iMessage
     // content in it, so this one is wrapped too.
     const { rows } = await sendOnce(
       json(202, failed({ content: { type: "message.delete" } }))
@@ -360,6 +360,8 @@ describe("responses", () => {
     ["sendMessage", 409, "SPACE_NOT_SENDABLE"],
     ["markMessageRead", 422, "OPERATION_UNAVAILABLE"],
     ["setSpaceTyping", 422, "OPERATION_UNAVAILABLE"],
+    ["sendMessage", 400, "INVALID_API_VERSION"],
+    ["markMessageRead", 410, "RETIRED_API_VERSION"],
   ] as const)("does not retry %s after %i %s", async (kind, status, code) => {
     const t = setup();
     const photonApi = stubApi(json(status, { code, status, detail: "nope" }));
