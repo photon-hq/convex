@@ -4,7 +4,7 @@ import { v } from "convex/values";
 /**
  * A Photon `Message`, as the event delivered it (`data.object`). `v.any()`
  * because the API adds fields and content types within an API version; apps
- * narrow it with the `Message` type from `@photon-ai/api`.
+ * narrow it with the `Message` type from `@photon-ai/api/2026-07-01`.
  */
 const message = v.any();
 

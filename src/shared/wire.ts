@@ -1,4 +1,4 @@
-import type { Message } from "@photon-ai/api";
+import type { Message } from "@photon-ai/api/2026-07-01";
 import { Webhook, WebhookVerificationError } from "standardwebhooks";
 
 /**

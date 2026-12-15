@@ -88,7 +88,7 @@ export const respond = internalAction({
   returns: v.null(),
   handler: async (ctx, args) => {
     await photon.markMessageRead(ctx, args);
-    // `messages` and `carried` are Photon `Message`s (the type is exported by @photon-ai/api).
+    // `messages` and `carried` are Photon `Message`s (the type is exported by @photon-ai/api/2026-07-01).
     const reply = await generate(args.messages, args.carried); // your LLM call
 
     // In collapse mode a newer message cancels this turn; re-check after

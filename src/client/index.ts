@@ -3,7 +3,7 @@ import type {
   SendContent,
   SendEmailOptions,
   SendTelegramOptions,
-} from "@photon-ai/api";
+} from "@photon-ai/api/2026-07-01";
 import {
   createFunctionHandle,
   type FunctionReference,

@@ -1,9 +1,10 @@
 import {
   ApiError,
-  Photon,
+  ApiVersionError,
   ResponseValidationError,
   TransportError,
 } from "@photon-ai/api";
+import { Photon } from "@photon-ai/api/2026-07-01";
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api.js";
@@ -73,8 +74,20 @@ const problemCode = (body: unknown): string | undefined => {
   return typeof code === "string" ? code : undefined;
 };
 
+/**
+ * The HTTP error behind a request refused for its API date. The client throws
+ * `400 INVALID_API_VERSION` and `410 RETIRED_API_VERSION` as an
+ * `ApiVersionError`, which is not an `ApiError`, and keeps the `ApiError` as
+ * its origin.
+ */
+const httpError = (error: unknown): unknown =>
+  error instanceof ApiVersionError && error.origin.kind === "http"
+    ? error.origin.error
+    : error;
+
 /** Settle a thrown error: retry only what another attempt can fix. */
-const settleError = (error: unknown): Outcome => {
+const settleError = (thrown: unknown): Outcome => {
+  const error = httpError(thrown);
   if (
     error instanceof ResponseValidationError &&
     error.status === ACCEPTED_STATUS

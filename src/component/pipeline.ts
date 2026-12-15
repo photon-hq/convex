@@ -1,4 +1,4 @@
-import type { Message } from "@photon-ai/api";
+import type { Message } from "@photon-ai/api/2026-07-01";
 import type { FunctionHandle } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api.js";
